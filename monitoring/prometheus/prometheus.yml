@@ -1,0 +1,27 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Host-level metrics (CPU, RAM, disk, network interfaces)
+  # Note: On Windows Docker Desktop, this reflects the WSL2 Linux VM host.
+  - job_name: "node-exporter"
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels:
+          metric_scope: "host"
+
+  # Container-level metrics (CPU, RAM, network RX/TX per container)
+  # Application mapping:
+  #   - Docker Swarm production: container_label_com_docker_swarm_service_name="<swarm_service_name>"
+  #   - Local Compose dev:       container_label_com_docker_compose_service="<service_name>"
+  - job_name: "cadvisor"
+    static_configs:
+      - targets: ["cadvisor:8080"]
+        labels:
+          metric_scope: "container"
