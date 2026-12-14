@@ -1,54 +1,146 @@
 # AI-Powered Predictive Auto-Scaling System
 
-A production-oriented system that monitors host and container resource utilization via Prometheus, predicts future CPU and RAM demand using Machine Learning, detects anomalies, and automatically scales Docker Swarm services before resource overload occurs.
+A web-based intelligent application monitoring and traffic prediction platform. Users can register and log in, connect multiple external applications using unique **Application IDs** and **API Keys**, monitor real-time and historical CPU, RAM, API request counts, and response times, predict future application traffic using **Machine Learning (Linear Regression)**, and receive intelligent scaling recommendations and alerts through an interactive dashboard.
 
 ---
 
-## Key Architectural Principles
+## Version 1 & Version 2 Objectives (Current Scope)
 
-1. **Docker Socket Isolation**: The Django API container never mounts `/var/run/docker.sock`. Only a dedicated `celery_scaling_worker` (listening on an isolated `scaling` queue) accesses the Docker socket, validating service names against registered applications and enforcing `min_replicas` / `max_replicas` bounds.
-2. **Host vs. Container Metrics Separation**:
-   - **Host-level metrics** (`metric_scope="host"`) are collected via **Node Exporter** (`node_cpu_seconds_total`, `node_memory_*`, `node_network_*`).
-   - **Container-level metrics** (`metric_scope="container"`) are collected via **cAdvisor** (`container_cpu_usage_seconds_total`, `container_memory_working_set_bytes`, `container_network_*`).
-   - **Application Mapping**: cAdvisor container metrics map to registered `ManagedApplication` records via the Docker Swarm label `container_label_com_docker_swarm_service_name` (or `container_label_com_docker_compose_service` in local Compose testing).
-3. **ML Forecasting & Cold-Start Fallback**: Models are trained on historical metrics (augmented with realistic workload simulation for testing) using chronological train/validation splits and evaluated with **MAE** and **RMSE**. When insufficient history exists, the scaling engine falls back to rule-based thresholds.
-4. **Anti-Thrashing Auto-Scaling**: Combines cooldown periods, hysteresis (separate scale-up/scale-down thresholds), consecutive breach checks, hard min/max replica bounds, and full audit logging.
-5. **Environment Separation**: Local infrastructure runs via Docker Compose (compatible with Windows Docker Desktop / WSL2 and Linux), while Docker Swarm auto-scaling targets a Linux environment with separate dev/prod settings.
+### Version 1: Basic Server & Application Monitoring System
+- User authentication and role-based authorization (`ADMIN`, `OPERATOR`, `VIEWER`) via JWT.
+- External application registration with unique `Application ID` and `API Key` generation.
+- Real-time and historical collection of CPU %, RAM %, API request counts, and API response times.
+- Integration via our custom Python SDK (`server-monitor-sdk` for Django, Flask, FastAPI) and standardized REST APIs (for Node.js, Java, PHP, .NET).
+- Basic alerts and interactive monitoring dashboard.
 
----
+### Version 2: AI-Based Application Monitoring & Traffic Prediction
+- Historical telemetry aggregation and preprocessing with Pandas and NumPy.
+- Traffic forecasting using **Scikit-learn Linear Regression** persisted with Joblib.
+- Intelligent scaling recommendation engine outputting:
+  - `Increase Server Capacity`
+  - `Reduce Server Capacity`
+  - `Current Capacity Sufficient`
+- Predictive charts (actual vs. predicted traffic) and predictive alerts in the dashboard.
 
-## Phase 1: Local Infrastructure Setup
-
-### Prerequisites
-- Git
-- Docker & Docker Compose v2+
-
-### Quick Start
-1. Copy the environment template:
-   ```bash
-   cp .env.example .env
-   ```
-2. Validate the Compose configuration:
-   ```bash
-   docker compose config
-   ```
-3. Start the Phase 1 infrastructure stack:
-   ```bash
-   docker compose up -d
-   ```
-4. Verify endpoints:
-   - **Prometheus**: http://localhost:9090 (check **Status $\rightarrow$ Targets**)
-   - **cAdvisor**: http://localhost:8080
-   - **Node Exporter**: http://localhost:9100/metrics
-   - **PostgreSQL**: `localhost:5432`
-   - **Redis**: `localhost:6379`
+> **Note:** Actual automatic server/container scaling is **not** part of Version 1 or Version 2.
 
 ---
 
-## Project Structure
+## Technology Stack
 
-- `backend/` — Modular Django + DRF + Celery + ML engine (upcoming phases)
-- `frontend/` — React + Vite + Tailwind + TanStack Query + Recharts dashboard (upcoming phases)
-- `monitoring/prometheus/` — Prometheus scrape configurations
-- `nginx/` — Reverse proxy configuration (upcoming phases)
-- `scripts/` — Swarm & load-testing helper scripts (upcoming phases)
+- **Backend**: Python, Django 5.2 LTS, Django REST Framework, SimpleJWT
+- **Database & Caching**: PostgreSQL, Redis
+- **Machine Learning**: Scikit-learn (Linear Regression), Pandas, NumPy, Joblib
+- **Monitoring**: `psutil`, Custom Python SDK (`server-monitor-sdk`), Standardized REST API
+- **Frontend**: React.js, JavaScript, Vite, Bootstrap, TanStack Query, React Router, Chart.js
+- **Tools & Infrastructure**: Docker Compose, Postman, Git, GitHub
+
+---
+
+## Final Folder Structure
+
+```text
+Ai-Auto_scaling/
+├── backend/
+│   ├── config/
+│   │   ├── settings/
+│   │   │   ├── base.py
+│   │   │   ├── dev.py
+│   │   │   └── prod.py
+│   │   ├── urls.py
+│   │   ├── wsgi.py
+│   │   └── asgi.py
+│   ├── apps/
+│   │   ├── accounts/          # Custom User model, JWT auth & RBAC (reused)
+│   │   ├── core/              # TimeStampedModel, permissions, pagination, errors (reused)
+│   │   ├── infrastructure/    # ServerNode & ManagedApplication models/APIs (reused)
+│   │   ├── applications/      # Application ID & API Key management (upcoming)
+│   │   ├── monitoring/        # SDK/REST metric ingestion & history (upcoming)
+│   │   ├── predictions/       # Linear Regression traffic forecasting (upcoming)
+│   │   ├── recommendations/   # Capacity scaling recommendations (upcoming)
+│   │   └── alerts/            # Monitoring & predictive alerts (upcoming)
+│   ├── ml_models/             # Serialized .joblib ML models
+│   ├── manage.py
+│   └── requirements.txt
+├── frontend/
+│   ├── public/
+│   └── src/
+│       ├── api/
+│       ├── auth/
+│       ├── components/
+│       ├── hooks/
+│       ├── layouts/
+│       ├── pages/
+│       ├── router/
+│       ├── services/
+│       └── utils/
+├── server-monitor-sdk/
+│   ├── server_monitor/
+│   │   ├── __init__.py
+│   │   ├── client.py
+│   │   ├── collector.py
+│   │   ├── middleware.py
+│   │   ├── transport.py
+│   │   └── config.py
+│   ├── tests/
+│   ├── examples/
+│   ├── setup.py
+│   └── README.md
+├── monitoring/prometheus/     # Future-version infrastructure (preserved)
+├── nginx/                     # Reverse proxy config (future)
+├── scripts/                   # Helper scripts
+├── docker-compose.yml
+├── .env.example
+└── README.md
+```
+
+---
+
+## Future Development Roadmap (Out of Current Scope)
+
+- **Version 3: Advanced Automatic Server Scaling** — Automated container/server scaling execution (e.g., Docker Swarm integration using the preserved Prometheus/Swarm infrastructure).
+- **Version 4: Intelligent AI Infrastructure Management** — Multi-node autonomous orchestration, anomaly-driven self-healing, and advanced forecasting models.
+
+---
+
+## Local Infrastructure & Backend Setup (Existing Phase 1 & 2)
+
+### 1. Local Infrastructure (Docker Compose)
+```bash
+cp .env.example .env
+docker compose config
+docker compose up -d
+```
+*(When running Django on your host machine against Dockerized PostgreSQL, set `POSTGRES_HOST=localhost` in `.env`.)*
+
+### 2. Backend Setup & Migrations
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+python manage.py check
+python manage.py makemigrations
+python manage.py migrate
+python manage.py runserver
+```
+
+### 3. Existing API Endpoints (v1)
+
+#### Authentication (`/api/v1/auth/`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/register/` | Public | Register a new user (`VIEWER` role) |
+| `POST` | `/api/v1/auth/login/` | Public | Obtain JWT `access` + `refresh` tokens |
+| `POST` | `/api/v1/auth/token/refresh/` | Public | Refresh `access` token (rotates & blacklists old) |
+| `GET` / `PATCH` | `/api/v1/auth/me/` | Authenticated | Retrieve or update current user profile |
+| `POST` | `/api/v1/auth/logout/` | Authenticated | Blacklist refresh token |
+
+#### Infrastructure (`/api/v1/infrastructure/`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET`, `POST` | `/api/v1/infrastructure/servers/` | Auth (`VIEWER` read-only) | List or register `ServerNode` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/infrastructure/servers/{id}/` | Auth (`ADMIN`/`OPERATOR` write) | Retrieve, update, or delete a `ServerNode` |
+| `GET`, `POST` | `/api/v1/infrastructure/applications/` | Auth (`VIEWER` read-only) | List or register `ManagedApplication` |
+| `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/infrastructure/applications/{id}/` | Auth (`ADMIN`/`OPERATOR` write) | Retrieve, update, or delete a `ManagedApplication` |
