@@ -1,8 +1,11 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "../components/ProtectedRoute";
 import PublicOnlyRoute from "../components/PublicOnlyRoute";
+import ApplicationDetailPage from "../pages/ApplicationDetailPage";
+import ApplicationsPage from "../pages/ApplicationsPage";
 import DashboardPage from "../pages/DashboardPage";
 import LoginPage from "../pages/LoginPage";
+import RegisterApplicationPage from "../pages/RegisterApplicationPage";
 import RegisterPage from "../pages/RegisterPage";
 
 export default function AppRouter() {
@@ -16,6 +19,9 @@ export default function AppRouter() {
 
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/applications" element={<ApplicationsPage />} />
+          <Route path="/applications/new" element={<RegisterApplicationPage />} />
+          <Route path="/applications/:id" element={<ApplicationDetailPage />} />
         </Route>
 
         <Route path="/" element={<Navigate to="/dashboard" replace />} />

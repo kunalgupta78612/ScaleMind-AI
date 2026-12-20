@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 
 const ROLE_BADGE_STYLES = {
@@ -26,18 +26,47 @@ export default function DashboardLayout({ children }) {
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
-              AI
+          <div className="flex items-center gap-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
+                AI
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  Predictive Auto-Scaling
+                </p>
+                <p className="text-xs text-slate-500">
+                  Application Monitoring &amp; Traffic Prediction
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm font-semibold text-slate-900">
-                Predictive Auto-Scaling
-              </p>
-              <p className="text-xs text-slate-500">
-                Application Monitoring &amp; Traffic Prediction
-              </p>
-            </div>
+
+            <nav className="hidden items-center gap-1 sm:flex">
+              <NavLink
+                to="/dashboard"
+                className={({ isActive }) =>
+                  `rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    isActive
+                      ? "bg-indigo-50 text-indigo-700"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  }`
+                }
+              >
+                Dashboard
+              </NavLink>
+              <NavLink
+                to="/applications"
+                className={({ isActive }) =>
+                  `rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    isActive
+                      ? "bg-indigo-50 text-indigo-700"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  }`
+                }
+              >
+                Applications
+              </NavLink>
+            </nav>
           </div>
 
           <div className="flex items-center gap-4">
