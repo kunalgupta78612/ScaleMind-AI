@@ -14,12 +14,15 @@ class ServerNodeAdmin(admin.ModelAdmin):
 class ManagedApplicationAdmin(admin.ModelAdmin):
     list_display = (
         "name",
+        "app_id",
+        "app_type",
+        "owner",
         "swarm_service_name",
         "server_node",
         "health_status",
-        "current_replicas",
-        "desired_replicas",
         "is_active",
     )
-    list_filter = ("health_status", "is_active", "server_node")
-    search_fields = ("name", "swarm_service_name")
+    list_filter = ("app_type", "health_status", "is_active", "server_node")
+    search_fields = ("name", "app_id", "swarm_service_name")
+    readonly_fields = ("app_id", "api_key_prefix", "api_key_created_at")
+    exclude = ("api_key_hash",)

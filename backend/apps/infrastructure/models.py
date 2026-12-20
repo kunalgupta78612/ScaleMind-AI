@@ -1,5 +1,8 @@
-"""Models for managed server nodes and Docker Swarm applications."""
+"""Models for managed server nodes and registered applications."""
 
+import uuid
+
+from django.conf import settings
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 
@@ -47,24 +50,55 @@ class ServerNode(models.Model):
 
 
 class ManagedApplication(TimeStampedModel):
-    """Represents a Docker Swarm service registered for monitoring and scaling."""
+    """Represents a registered application for monitoring and future scaling."""
 
     class HealthStatus(models.TextChoices):
         HEALTHY = "HEALTHY", "Healthy"
         UNHEALTHY = "UNHEALTHY", "Unhealthy"
         UNKNOWN = "UNKNOWN", "Unknown"
 
+    class AppType(models.TextChoices):
+        DJANGO = "DJANGO", "Django"
+        FLASK = "FLASK", "Flask"
+        FASTAPI = "FASTAPI", "FastAPI"
+        NODEJS = "NODEJS", "Node.js"
+        JAVA = "JAVA", "Java"
+        OTHER = "OTHER", "Other"
+
+    app_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     name = models.CharField(max_length=120, unique=True)
+    description = models.TextField(blank=True, default="")
+    app_type = models.CharField(
+        max_length=20,
+        choices=AppType.choices,
+        default=AppType.DJANGO,
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="applications",
+        null=True,
+        blank=True,
+    )
+    api_key_prefix = models.CharField(max_length=16, blank=True, default="")
+    api_key_hash = models.CharField(max_length=128, blank=True, default="")
+    api_key_created_at = models.DateTimeField(null=True, blank=True)
+
+    # Optional Docker Swarm / ServerNode fields (used in infrastructure & V3/V4)
     swarm_service_name = models.CharField(
         max_length=120,
         unique=True,
+        null=True,
+        blank=True,
         validators=[SWARM_SERVICE_NAME_VALIDATOR],
-        help_text="Exact Docker Swarm service name used for cAdvisor mapping and scaling.",
+        help_text="Optional Docker Swarm service name for container/scaling mapping.",
     )
     server_node = models.ForeignKey(
         ServerNode,
         on_delete=models.PROTECT,
         related_name="applications",
+        null=True,
+        blank=True,
     )
     health_check_url = models.URLField(max_length=500, blank=True, null=True)
     health_status = models.CharField(
@@ -77,7 +111,11 @@ class ManagedApplication(TimeStampedModel):
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["-created_at", "name"]
+
+    @property
+    def status(self) -> str:
+        return "ACTIVE" if self.is_active else "INACTIVE"
 
     def __str__(self) -> str:
-        return f"{self.name} [{self.swarm_service_name}]"
+        return f"{self.name} ({self.app_id})"

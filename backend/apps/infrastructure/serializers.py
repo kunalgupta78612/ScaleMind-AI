@@ -30,7 +30,7 @@ class ServerNodeSerializer(serializers.ModelSerializer):
 class ManagedApplicationSerializer(serializers.ModelSerializer):
     """Serializer for ManagedApplication CRUD operations."""
 
-    server_node_name = serializers.CharField(source="server_node.name", read_only=True)
+    server_node_name = serializers.CharField(source="server_node.name", read_only=True, default=None)
 
     class Meta:
         model = ManagedApplication
