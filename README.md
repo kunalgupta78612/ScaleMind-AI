@@ -144,3 +144,23 @@ python manage.py runserver
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/infrastructure/servers/{id}/` | Auth (`ADMIN`/`OPERATOR` write) | Retrieve, update, or delete a `ServerNode` |
 | `GET`, `POST` | `/api/v1/infrastructure/applications/` | Auth (`VIEWER` read-only) | List or register `ManagedApplication` |
 | `GET`, `PUT`, `PATCH`, `DELETE` | `/api/v1/infrastructure/applications/{id}/` | Auth (`ADMIN`/`OPERATOR` write) | Retrieve, update, or delete a `ManagedApplication` |
+
+#### Applications & API Keys (`/api/v1/applications/`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET`, `POST` | `/api/v1/applications/` | Auth (Owner or `ADMIN`) | List user applications or register a new app (returns one-time `api_key`) |
+| `GET`, `PATCH`, `DELETE` | `/api/v1/applications/{id}/` | Auth (Owner or `ADMIN`) | Retrieve, update, or delete an application |
+| `POST` | `/api/v1/applications/{id}/regenerate-key/` | Auth (Owner or `ADMIN`) | Invalidate old key and generate a new one-time `api_key` |
+
+#### CPU & RAM Monitoring (`/api/v1/monitoring/`)
+- **Host-Level vs. Application-Level**: `ApplicationMetric.metric_scope` explicitly separates `HOST` metrics (`psutil.cpu_percent`, `psutil.virtual_memory`) from `APPLICATION` metrics (`psutil.Process` normalized CPU % and RSS memory).
+- **Ingestion Authentication**: `POST /api/v1/monitoring/metrics/` authenticates via `X-Application-ID` (UUID) and `X-API-Key` (raw key verified against `api_key_hash` using SHA-256 + `hmac.compare_digest`; inactive applications are rejected).
+- **Metric Payload**: `metric_scope` (`HOST` | `APPLICATION`), `cpu_percent` (`0–100`), `ram_used_mb`, `ram_percent` (`0–100`), `ram_available_mb`, `ram_total_mb`, `timestamp`.
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/monitoring/metrics/` | API Key (`X-Application-ID`, `X-API-Key`) | Ingest CPU & RAM metric snapshot |
+| `GET` | `/api/v1/monitoring/metrics/` | JWT (Owner or `ADMIN`) | List historical metrics (`?application=`, `?scope=`, `?start=`, `?end=`) |
+| `GET` | `/api/v1/monitoring/metrics/latest/` | JWT (Owner or `ADMIN`) | Retrieve latest metric snapshot |
+| `GET` | `/api/v1/monitoring/metrics/history/` | JWT (Owner or `ADMIN`) | Chronological CPU & RAM history for charts (`?application=`, `?limit=`) |
+| `POST` | `/api/v1/monitoring/metrics/collect-sample/` | JWT (Owner or `ADMIN`) | Collect a local `psutil` sample for an active application |
