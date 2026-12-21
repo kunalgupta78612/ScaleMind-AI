@@ -66,6 +66,18 @@ export default function DashboardLayout({ children }) {
               >
                 Applications
               </NavLink>
+              <NavLink
+                to="/monitoring"
+                className={({ isActive }) =>
+                  `rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    isActive
+                      ? "bg-indigo-50 text-indigo-700"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  }`
+                }
+              >
+                Monitoring
+              </NavLink>
             </nav>
           </div>
 

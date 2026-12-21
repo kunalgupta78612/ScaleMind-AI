@@ -5,6 +5,7 @@ import ApplicationDetailPage from "../pages/ApplicationDetailPage";
 import ApplicationsPage from "../pages/ApplicationsPage";
 import DashboardPage from "../pages/DashboardPage";
 import LoginPage from "../pages/LoginPage";
+import MonitoringPage from "../pages/MonitoringPage";
 import RegisterApplicationPage from "../pages/RegisterApplicationPage";
 import RegisterPage from "../pages/RegisterPage";
 
@@ -22,6 +23,7 @@ export default function AppRouter() {
           <Route path="/applications" element={<ApplicationsPage />} />
           <Route path="/applications/new" element={<RegisterApplicationPage />} />
           <Route path="/applications/:id" element={<ApplicationDetailPage />} />
+          <Route path="/monitoring" element={<MonitoringPage />} />
         </Route>
 
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
