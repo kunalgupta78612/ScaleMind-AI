@@ -3,6 +3,22 @@ import { monitoringService } from "../services/monitoringService";
 
 const MONITORING_KEY = ["monitoring"];
 
+export function useAllLatestMetrics(scope = "") {
+  return useQuery({
+    queryKey: [...MONITORING_KEY, "latest-all", scope],
+    queryFn: () => monitoringService.getAllLatest(scope),
+    refetchInterval: 15000,
+  });
+}
+
+export function useRecentMetrics(pageSize = 5) {
+  return useQuery({
+    queryKey: [...MONITORING_KEY, "recent", pageSize],
+    queryFn: () => monitoringService.getRecent(pageSize),
+    refetchInterval: 15000,
+  });
+}
+
 export function useLatestMetric(applicationId, scope = "") {
   return useQuery({
     queryKey: [...MONITORING_KEY, "latest", String(applicationId), scope],
