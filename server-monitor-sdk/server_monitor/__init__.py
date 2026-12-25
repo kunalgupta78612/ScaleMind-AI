@@ -1,1 +1,24 @@
-"""server-monitor-sdk package (implementation scheduled for later steps)."""
+"""server-monitor-sdk: Lightweight Python monitoring SDK."""
+
+from .client import ServerMonitorClient
+from .collector import MetricCollector
+from .config import MonitorConfig, MonitorConfigError
+from .middleware import (
+    DjangoMonitorMiddleware,
+    init_flask_monitoring,
+    register_fastapi_monitoring,
+)
+from .transport import HttpTransport, TransportResult
+
+__all__ = [
+    "MonitorConfig",
+    "MonitorConfigError",
+    "MetricCollector",
+    "HttpTransport",
+    "TransportResult",
+    "ServerMonitorClient",
+    "DjangoMonitorMiddleware",
+    "init_flask_monitoring",
+    "register_fastapi_monitoring",
+]
+__version__ = "0.1.0"
