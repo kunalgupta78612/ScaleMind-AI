@@ -57,3 +57,39 @@ class ApplicationMetric(models.Model):
             f"{self.application.name} [{self.metric_scope}] "
             f"CPU={self.cpu_percent:.1f}% RAM={self.ram_percent:.1f}% @ {self.timestamp.isoformat()}"
         )
+
+
+class ApiTrafficMetric(models.Model):
+    """Stores aggregated HTTP API traffic and response-time metrics per endpoint."""
+
+    application = models.ForeignKey(
+        "infrastructure.ManagedApplication",
+        on_delete=models.CASCADE,
+        related_name="traffic_metrics",
+    )
+    http_method = models.CharField(max_length=10, default="GET")
+    endpoint = models.CharField(max_length=255)
+    total_requests = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    success_2xx = models.PositiveIntegerField(default=0)
+    error_4xx = models.PositiveIntegerField(default=0)
+    error_5xx = models.PositiveIntegerField(default=0)
+    avg_response_time_ms = models.FloatField(validators=[MinValueValidator(0.0)])
+    min_response_time_ms = models.FloatField(validators=[MinValueValidator(0.0)])
+    max_response_time_ms = models.FloatField(validators=[MinValueValidator(0.0)])
+    timestamp = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-timestamp"]
+        indexes = [
+            models.Index(fields=["application", "-timestamp"], name="idx_traffic_app_ts"),
+            models.Index(
+                fields=["application", "endpoint", "-timestamp"],
+                name="idx_traffic_app_ep_ts",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"{self.application.name} {self.http_method} {self.endpoint} "
+            f"reqs={self.total_requests} avg={self.avg_response_time_ms:.1f}ms"
+        )
