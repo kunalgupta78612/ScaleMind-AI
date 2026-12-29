@@ -49,10 +49,17 @@ class MonitorConfig:
 
     @property
     def ingest_url(self) -> str:
-        """Return the full metric ingestion endpoint URL."""
+        """Return the full CPU/RAM metric ingestion endpoint URL."""
         if self.api_base_url.endswith("/api/v1"):
             return f"{self.api_base_url}/monitoring/metrics/"
         return f"{self.api_base_url}/api/v1/monitoring/metrics/"
+
+    @property
+    def traffic_ingest_url(self) -> str:
+        """Return the full API traffic & response-time ingestion endpoint URL."""
+        if self.api_base_url.endswith("/api/v1"):
+            return f"{self.api_base_url}/monitoring/traffic/"
+        return f"{self.api_base_url}/api/v1/monitoring/traffic/"
 
     def masked_api_key(self) -> str:
         """Return a safe masked representation of the API key for diagnostics."""
