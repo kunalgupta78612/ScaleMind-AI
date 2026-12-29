@@ -46,3 +46,12 @@ export function useCollectSample(applicationId) {
     },
   });
 }
+
+export function useTrafficSummary(applicationId, { endpoint = "", method = "", limit = 30 } = {}) {
+  return useQuery({
+    queryKey: [...MONITORING_KEY, "traffic-summary", String(applicationId), endpoint, method, limit],
+    queryFn: () => monitoringService.getTrafficSummary(applicationId, { endpoint, method, limit }),
+    enabled: Boolean(applicationId),
+    refetchInterval: 15000,
+  });
+}

@@ -36,4 +36,12 @@ export const monitoringService = {
     });
     return data;
   },
+
+  async getTrafficSummary(applicationId, { endpoint = "", method = "", limit = 30 } = {}) {
+    const params = { application: applicationId, limit };
+    if (endpoint) params.endpoint = endpoint;
+    if (method) params.method = method;
+    const { data } = await axiosClient.get("/monitoring/traffic/summary/", { params });
+    return data;
+  },
 };
