@@ -10,7 +10,7 @@ A web-based intelligent application monitoring and traffic prediction platform. 
 - User authentication and role-based authorization (`ADMIN`, `OPERATOR`, `VIEWER`) via JWT.
 - External application registration with unique `Application ID` and `API Key` generation.
 - Real-time and historical collection of CPU %, RAM %, API request counts, and API response times.
-- Integration via our custom Python SDK (`server-monitor-sdk` for Django, Flask, FastAPI) and standardized REST APIs (for Node.js, Java, PHP, .NET).
+- Integration via our custom Python SDK (`server-monitor-sdk` for Django, Flask, FastAPI) and standardized REST APIs (for Node.js and Express.js).
 - Basic alerts and interactive monitoring dashboard.
 
 ### Version 2: AI-Based Application Monitoring & Traffic Prediction
