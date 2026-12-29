@@ -6,6 +6,7 @@ import threading
 
 from .collector import MetricCollector
 from .config import MonitorConfig
+from .traffic import TrafficAggregator
 from .transport import HttpTransport, TransportResult
 
 logger = logging.getLogger("server_monitor")
@@ -27,6 +28,7 @@ class ServerMonitorClient:
         enabled: bool = True,
         collector: MetricCollector | None = None,
         transport: HttpTransport | None = None,
+        traffic_aggregator: TrafficAggregator | None = None,
     ) -> None:
         if config is None:
             config = MonitorConfig(
@@ -42,6 +44,7 @@ class ServerMonitorClient:
         self.config = config
         self.collector = collector or MetricCollector()
         self.transport = transport or HttpTransport()
+        self.traffic = traffic_aggregator or TrafficAggregator()
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
@@ -55,19 +58,41 @@ class ServerMonitorClient:
             "X-API-Key": self.config.api_key,
         }
 
+    def record_request(self, method: str, path: str, status_code: int, duration_ms: float) -> bool:
+        """Record an incoming HTTP request for traffic & latency aggregation."""
+        if not self.config.enabled:
+            return False
+        return self.traffic.record_request(method, path, status_code, duration_ms)
+
+    def flush_traffic(self) -> TransportResult | None:
+        """Flush any accumulated HTTP traffic buckets to the backend."""
+        if not self.config.enabled:
+            return None
+        buckets = self.traffic.flush()
+        if not buckets:
+            return None
+        return self.transport.send_metrics(
+            url=self.config.traffic_ingest_url,
+            headers=self._build_headers(),
+            payload={"metrics": buckets},
+            timeout=self.config.timeout_seconds,
+        )
+
     def collect_and_send(self) -> TransportResult:
-        """Collect one metric sample and send it to the backend."""
+        """Collect one CPU/RAM sample, send it, and flush accumulated API traffic."""
         if not self.config.enabled:
             return TransportResult(success=False, error="Monitoring disabled")
 
         try:
             payload = self.collector.collect(scope=self.config.metric_scope)
-            return self.transport.send_metrics(
+            result = self.transport.send_metrics(
                 url=self.config.ingest_url,
                 headers=self._build_headers(),
                 payload=payload,
                 timeout=self.config.timeout_seconds,
             )
+            self.flush_traffic()
+            return result
         except Exception as exc:
             logger.warning("Monitoring collection error (ignored): %s", type(exc).__name__)
             return TransportResult(success=False, error=str(exc))

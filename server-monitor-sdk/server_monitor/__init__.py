@@ -9,11 +9,13 @@ from .middleware import (
     register_fastapi_monitoring,
 )
 from .transport import HttpTransport, TransportResult
+from .traffic import TrafficAggregator
 
 __all__ = [
     "MonitorConfig",
     "MonitorConfigError",
     "MetricCollector",
+    "TrafficAggregator",
     "HttpTransport",
     "TransportResult",
     "ServerMonitorClient",
