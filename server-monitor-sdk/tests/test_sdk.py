@@ -7,11 +7,13 @@ from unittest.mock import MagicMock, patch
 import requests
 
 from server_monitor import (
+    DjangoMonitorMiddleware,
     HttpTransport,
     MetricCollector,
     MonitorConfig,
     MonitorConfigError,
     ServerMonitorClient,
+    TrafficAggregator,
 )
 
 
@@ -161,6 +163,67 @@ class TransportAndClientTests(unittest.TestCase):
         client = ServerMonitorClient(config=disabled_cfg)
         self.assertFalse(client.start())
         self.assertFalse(client.is_running)
+
+
+class TrafficMonitoringTests(unittest.TestCase):
+    def test_traffic_aggregator_counts_classifies_and_excludes_health(self):
+        agg = TrafficAggregator()
+        self.assertFalse(agg.record_request("GET", "/health", 200, 1.5))
+        self.assertTrue(agg.record_request("GET", "/api/items?page=1", 200, 10.0))
+        self.assertTrue(agg.record_request("GET", "/api/items?page=2", 404, 30.0))
+        self.assertTrue(agg.record_request("POST", "/api/items", 500, 50.0))
+
+        buckets = agg.flush()
+        self.assertEqual(len(buckets), 2)
+        by_key = {(b["http_method"], b["endpoint"]): b for b in buckets}
+
+        get_bucket = by_key[("GET", "/api/items")]
+        self.assertEqual(get_bucket["total_requests"], 2)
+        self.assertEqual(get_bucket["success_2xx"], 1)
+        self.assertEqual(get_bucket["error_4xx"], 1)
+        self.assertEqual(get_bucket["error_5xx"], 0)
+        self.assertEqual(get_bucket["avg_response_time_ms"], 20.0)
+        self.assertEqual(get_bucket["min_response_time_ms"], 10.0)
+        self.assertEqual(get_bucket["max_response_time_ms"], 30.0)
+
+        # Flush clears buckets
+        self.assertEqual(agg.flush(), [])
+
+    def test_django_middleware_records_and_flushes_traffic(self):
+        mock_session = MagicMock()
+        mock_session.post.return_value = MagicMock(status_code=201)
+        transport = HttpTransport()
+        transport._session = mock_session
+
+        cfg = MonitorConfig(
+            application_id=VALID_APP_ID,
+            api_key=VALID_API_KEY,
+            api_base_url="http://localhost:8000",
+            enabled=True,
+        )
+        client = ServerMonitorClient(
+            config=cfg,
+            collector=MetricCollector(cpu_interval=0.0),
+            transport=transport,
+        )
+        with patch.object(client, "start", return_value=True):
+            mw = DjangoMonitorMiddleware(
+                lambda req: MagicMock(status_code=201),
+                client=client,
+            )
+
+        req = MagicMock(method="POST", path="/api/orders")
+        mw(req)
+        res = client.flush_traffic()
+        self.assertTrue(res.success)
+        self.assertEqual(
+            mock_session.post.call_args.args[0],
+            "http://localhost:8000/api/v1/monitoring/traffic/",
+        )
+        sent_metrics = mock_session.post.call_args.kwargs["json"]["metrics"]
+        self.assertEqual(sent_metrics[0]["http_method"], "POST")
+        self.assertEqual(sent_metrics[0]["endpoint"], "/api/orders")
+        self.assertEqual(sent_metrics[0]["success_2xx"], 1)
 
 
 if __name__ == "__main__":
