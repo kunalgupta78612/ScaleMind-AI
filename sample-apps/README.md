@@ -44,6 +44,10 @@ MONITOR_ENABLED=True
 - Uses FastAPI `startup` / `shutdown` events to start and stop the worker cleanly.
 - Run: `uvicorn app:app --app-dir sample-apps/fastapi-sample --port 8002`
 
+### Direct REST API Integration (JavaScript — Node.js & Express.js)
+For JavaScript services, applications post directly to `POST /api/v1/monitoring/metrics/` with `X-Application-ID` and `X-API-Key` headers:
+- **Node.js & Express.js** (`sample-apps/nodejs-sample/`): `node:os` + native `fetch` + Express.js (`npm install`, `npm start` or `npm run server`, `npm test`)
+
 ---
 
 ## 3. End-to-End Metric Flow
