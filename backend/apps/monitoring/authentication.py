@@ -43,3 +43,6 @@ class ApplicationApiKeyAuthentication(BaseAuthentication):
 
         request.authenticated_application = application
         return (application.owner, application)
+
+    def authenticate_header(self, request):
+        return "X-API-Key"
