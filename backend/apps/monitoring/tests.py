@@ -8,7 +8,7 @@ from rest_framework.test import APITestCase
 from apps.applications.services import assign_new_api_key
 from apps.infrastructure.models import ManagedApplication
 
-from .models import ApplicationMetric
+from .models import ApiTrafficMetric, ApplicationMetric
 
 User = get_user_model()
 
@@ -107,3 +107,38 @@ class MonitoringAPITests(APITestCase):
         history_resp = self.client.get(f"{self.history_url}?application={self.app.id}")
         self.assertEqual(history_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(history_resp.data["count"], 1)
+
+    def test_traffic_batch_ingest_and_summary(self):
+        traffic_url = reverse("monitoring:traffic-list-create")
+        summary_url = reverse("monitoring:traffic-summary")
+
+        resp = self.client.post(
+            traffic_url,
+            {
+                "metrics": [
+                    {
+                        "http_method": "GET",
+                        "endpoint": "/api/work",
+                        "total_requests": 4,
+                        "success_2xx": 3,
+                        "error_4xx": 1,
+                        "error_5xx": 0,
+                        "avg_response_time_ms": 25.0,
+                        "min_response_time_ms": 10.0,
+                        "max_response_time_ms": 50.0,
+                    }
+                ]
+            },
+            format="json",
+            HTTP_X_APPLICATION_ID=str(self.app.app_id),
+            HTTP_X_API_KEY=self.raw_key,
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(ApiTrafficMetric.objects.count(), 1)
+
+        self.client.force_authenticate(user=self.owner)
+        summary_resp = self.client.get(f"{summary_url}?application={self.app.id}")
+        self.assertEqual(summary_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(summary_resp.data["totals"]["total_requests"], 4)
+        self.assertEqual(summary_resp.data["totals"]["failed_requests"], 1)
+        self.assertEqual(len(summary_resp.data["endpoints"]), 1)

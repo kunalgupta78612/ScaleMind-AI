@@ -16,8 +16,15 @@ django.setup()
 from apps.applications.services import assign_new_api_key  # noqa: E402
 from apps.monitoring.authentication import ApplicationApiKeyAuthentication  # noqa: E402
 from apps.monitoring.collector import collect_host_metrics, collect_process_metrics  # noqa: E402
-from apps.monitoring.serializers import MetricIngestSerializer  # noqa: E402
-from apps.monitoring.views import CollectSampleView, LatestMetricView, MetricHistoryView, MetricListCreateView  # noqa: E402
+from apps.monitoring.serializers import MetricIngestSerializer, TrafficMetricIngestSerializer  # noqa: E402
+from apps.monitoring.views import (  # noqa: E402
+    CollectSampleView,
+    LatestMetricView,
+    MetricHistoryView,
+    MetricListCreateView,
+    TrafficMetricListCreateView,
+    TrafficSummaryView,
+)
 
 
 class MonitoringNonDBTests(unittest.TestCase):
@@ -131,6 +138,55 @@ class MonitoringNonDBTests(unittest.TestCase):
         self.assertEqual(resolve(reverse("monitoring:metric-latest")).func.view_class, LatestMetricView)
         self.assertEqual(resolve(reverse("monitoring:metric-history")).func.view_class, MetricHistoryView)
         self.assertEqual(resolve(reverse("monitoring:metric-collect-sample")).func.view_class, CollectSampleView)
+        self.assertEqual(resolve(reverse("monitoring:traffic-list-create")).func.view_class, TrafficMetricListCreateView)
+        self.assertEqual(resolve(reverse("monitoring:traffic-summary")).func.view_class, TrafficSummaryView)
+
+    def test_traffic_ingest_serializer_validation(self):
+        valid = TrafficMetricIngestSerializer(
+            data={
+                "http_method": "post",
+                "endpoint": "/api/orders",
+                "total_requests": 10,
+                "success_2xx": 8,
+                "error_4xx": 1,
+                "error_5xx": 1,
+                "avg_response_time_ms": 45.2,
+                "min_response_time_ms": 12.0,
+                "max_response_time_ms": 120.5,
+            }
+        )
+        self.assertTrue(valid.is_valid(), valid.errors)
+        self.assertEqual(valid.validated_data["http_method"], "POST")
+
+        bad_counts = TrafficMetricIngestSerializer(
+            data={
+                "http_method": "GET",
+                "endpoint": "/api/orders",
+                "total_requests": 2,
+                "success_2xx": 2,
+                "error_4xx": 1,
+                "error_5xx": 0,
+                "avg_response_time_ms": 10.0,
+                "min_response_time_ms": 5.0,
+                "max_response_time_ms": 15.0,
+            }
+        )
+        self.assertFalse(bad_counts.is_valid())
+
+        bad_latency = TrafficMetricIngestSerializer(
+            data={
+                "http_method": "GET",
+                "endpoint": "/api/orders",
+                "total_requests": 2,
+                "success_2xx": 2,
+                "error_4xx": 0,
+                "error_5xx": 0,
+                "avg_response_time_ms": 50.0,
+                "min_response_time_ms": 60.0,
+                "max_response_time_ms": 40.0,
+            }
+        )
+        self.assertFalse(bad_latency.is_valid())
 
 
 if __name__ == "__main__":
