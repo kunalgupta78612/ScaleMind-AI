@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AlertBanner from "../components/AlertBanner";
+import ApiTrafficCharts from "../components/ApiTrafficCharts";
+import EndpointStatsTable from "../components/EndpointStatsTable";
 import MetricHistoryChart from "../components/MetricHistoryChart";
+import StatCard from "../components/StatCard";
 import { useApplications } from "../hooks/useApplications";
 import {
   useCollectSample,
   useLatestMetric,
   useMetricHistory,
+  useTrafficSummary,
 } from "../hooks/useMonitoring";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { parseApiError } from "../utils/apiError";
@@ -43,8 +47,14 @@ export default function MonitoringPage() {
     limit: 30,
   });
 
+  const { data: trafficData, isLoading: trafficLoading } = useTrafficSummary(
+    selectedAppId,
+    { limit: 30 }
+  );
+
   const collectMutation = useCollectSample(selectedAppId);
   const latest = latestData?.latest || null;
+  const trafficTotals = trafficData?.totals || {};
 
   async function handleCollectSample() {
     if (!selectedAppId) return;
@@ -243,6 +253,58 @@ export default function MonitoringPage() {
             )}
 
             <MetricHistoryChart points={historyData?.results || []} />
+
+            <div className="space-y-5 border-t border-slate-200 pt-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">
+                  API Traffic &amp; Response-Time Monitoring
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Request counts, HTTP status breakdown, and endpoint latency collected from your integrated services.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <StatCard
+                  label="Total Requests"
+                  value={trafficTotals.total_requests ?? 0}
+                  subtext="Tracked API calls"
+                  isLoading={trafficLoading}
+                />
+                <StatCard
+                  label="Successful Requests (2xx)"
+                  value={trafficTotals.success_2xx ?? 0}
+                  accentClass="text-emerald-600"
+                  subtext="HTTP 2xx responses"
+                  isLoading={trafficLoading}
+                />
+                <StatCard
+                  label="Failed Requests (4xx/5xx)"
+                  value={trafficTotals.failed_requests ?? 0}
+                  accentClass="text-rose-600"
+                  subtext={`${trafficTotals.error_4xx ?? 0} client · ${trafficTotals.error_5xx ?? 0} server`}
+                  isLoading={trafficLoading}
+                />
+                <StatCard
+                  label="Avg Response Time"
+                  value={`${Number(trafficTotals.avg_response_time_ms ?? 0).toFixed(2)} ms`}
+                  accentClass="text-indigo-600"
+                  subtext={`Min ${Number(trafficTotals.min_response_time_ms ?? 0).toFixed(1)} ms · Max ${Number(trafficTotals.max_response_time_ms ?? 0).toFixed(1)} ms`}
+                  isLoading={trafficLoading}
+                />
+              </div>
+
+              <ApiTrafficCharts
+                series={trafficData?.series || []}
+                totals={trafficTotals}
+                isLoading={trafficLoading}
+              />
+
+              <EndpointStatsTable
+                endpoints={trafficData?.endpoints || []}
+                isLoading={trafficLoading}
+              />
+            </div>
           </>
         )}
       </div>
