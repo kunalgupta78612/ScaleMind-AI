@@ -1,16 +1,36 @@
 import express from "express";
+import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
-import { collectMetrics, loadConfig, sendMetrics } from "./monitor.mjs";
+import {
+  collectMetrics,
+  loadConfig,
+  sendMetrics,
+  sendTrafficMetrics,
+  TrafficAggregator,
+} from "./monitor.mjs";
 
 export function createExpressApp(config, { startReporter = false, fetchImpl = fetch } = {}) {
   const app = express();
   app.use(express.json());
 
+  const traffic = new TrafficAggregator();
   let timer = null;
+
+  app.use((req, res, next) => {
+    const start = performance.now();
+    res.on("finish", () => {
+      const durationMs = performance.now() - start;
+      traffic.recordRequest(req.method, req.path, res.statusCode, durationMs);
+    });
+    next();
+  });
 
   async function reportOnce() {
     const payload = await collectMetrics(config.metricScope);
-    return sendMetrics(config, payload, fetchImpl);
+    const metricRes = await sendMetrics(config, payload, fetchImpl);
+    const buckets = traffic.flush();
+    const trafficRes = await sendTrafficMetrics(config, buckets, fetchImpl);
+    return { ...metricRes, traffic: trafficRes };
   }
 
   if (startReporter) {
@@ -34,6 +54,10 @@ export function createExpressApp(config, { startReporter = false, fetchImpl = fe
     res.json({ service: "nodejs-express-sample", computed: total });
   });
 
+  app.get("/api/error-demo", (_req, res) => {
+    res.status(400).json({ error: "Simulated client error" });
+  });
+
   app.stopMonitoring = () => {
     if (timer) {
       clearInterval(timer);
@@ -42,6 +66,7 @@ export function createExpressApp(config, { startReporter = false, fetchImpl = fe
   };
 
   app.reportOnce = reportOnce;
+  app.traffic = traffic;
   return app;
 }
 

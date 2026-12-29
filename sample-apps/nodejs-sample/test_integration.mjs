@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collectMetrics, loadConfig, sendMetrics } from "./monitor.mjs";
+import { collectMetrics, loadConfig, sendMetrics, sendTrafficMetrics, TrafficAggregator } from "./monitor.mjs";
 import { createExpressApp } from "./server.mjs";
 
 const VALID_ENV = {
@@ -54,6 +54,7 @@ test("sendMetrics sends required headers and handles success, 401, timeout, and 
   const authFailRes = await sendMetrics(cfg, payload, async () => ({ ok: false, status: 401 }));
   assert.equal(authFailRes.success, false);
   assert.equal(authFailRes.statusCode, 401);
+  
 
   const timeoutFetch = async () => {
     const err = new Error("aborted");
@@ -90,11 +91,34 @@ test("Express.js app exposes /health, /api/work, and reports metrics with mocked
     const workRes = await fetch(`http://127.0.0.1:${port}/api/work`);
     assert.equal(workRes.status, 200);
 
+    const errRes = await fetch(`http://127.0.0.1:${port}/api/error-demo`);
+    assert.equal(errRes.status, 400);
+
     const reportRes = await app.reportOnce();
     assert.equal(reportRes.success, true);
     assert.equal(reportRes.statusCode, 201);
+    assert.equal(reportRes.traffic.success, true);
   } finally {
     app.stopMonitoring();
     server.close();
   }
+});
+
+test("TrafficAggregator classifies status codes, calculates latency, and skips /health", () => {
+  const agg = new TrafficAggregator();
+  assert.equal(agg.recordRequest("GET", "/health", 200, 1.2), false);
+  assert.equal(agg.recordRequest("GET", "/api/work", 200, 10), true);
+  assert.equal(agg.recordRequest("GET", "/api/work", 404, 30), true);
+  assert.equal(agg.recordRequest("POST", "/api/work", 500, 50), true);
+
+  const buckets = agg.flush();
+  assert.equal(buckets.length, 2);
+  const getBucket = buckets.find((b) => b.http_method === "GET");
+  assert.equal(getBucket.total_requests, 2);
+  assert.equal(getBucket.success_2xx, 1);
+  assert.equal(getBucket.error_4xx, 1);
+  assert.equal(getBucket.avg_response_time_ms, 20);
+  assert.equal(getBucket.min_response_time_ms, 10);
+  assert.equal(getBucket.max_response_time_ms, 30);
+  assert.equal(agg.flush().length, 0);
 });

@@ -28,14 +28,85 @@ export function loadConfig(env = process.env) {
     ? `${apiBaseUrl}/monitoring/metrics/`
     : `${apiBaseUrl}/api/v1/monitoring/metrics/`;
 
+  const trafficIngestUrl = apiBaseUrl.endsWith("/api/v1")
+    ? `${apiBaseUrl}/monitoring/traffic/`
+    : `${apiBaseUrl}/api/v1/monitoring/traffic/`;
+
   return {
     applicationId,
     apiKey,
     ingestUrl,
+    trafficIngestUrl,
     intervalMs: Number.isFinite(intervalMs) && intervalMs >= 1000 ? intervalMs : 15000,
     timeoutMs: Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 5000,
     metricScope,
   };
+}
+
+export class TrafficAggregator {
+  constructor(excludedPaths = ["/health", "/health/", "/metrics"]) {
+    this.excludedPaths = new Set(excludedPaths);
+    this.buckets = new Map();
+  }
+
+  recordRequest(method, path, statusCode, durationMs) {
+    const cleanPath = (String(path || "/").split("?")[0] || "/").slice(0, 255);
+    if (this.excludedPaths.has(cleanPath)) return false;
+
+    const cleanMethod = String(method || "GET").trim().toUpperCase().slice(0, 10);
+    const latency = Math.max(Number(durationMs) || 0, 0);
+    const code = Number(statusCode) || 200;
+    const key = `${cleanMethod}::${cleanPath}`;
+
+    let bucket = this.buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        http_method: cleanMethod,
+        endpoint: cleanPath,
+        total_requests: 0,
+        success_2xx: 0,
+        error_4xx: 0,
+        error_5xx: 0,
+        sum_ms: 0,
+        min_ms: latency,
+        max_ms: latency,
+      };
+      this.buckets.set(key, bucket);
+    }
+
+    bucket.total_requests += 1;
+    if (code >= 200 && code < 300) bucket.success_2xx += 1;
+    else if (code >= 400 && code < 500) bucket.error_4xx += 1;
+    else if (code >= 500 && code < 600) bucket.error_5xx += 1;
+
+    bucket.sum_ms += latency;
+    if (latency < bucket.min_ms) bucket.min_ms = latency;
+    if (latency > bucket.max_ms) bucket.max_ms = latency;
+    return true;
+  }
+
+  flush() {
+    if (this.buckets.size === 0) return [];
+    const nowIso = new Date().toISOString();
+    const results = [];
+    for (const b of this.buckets.values()) {
+      const avgMs = b.total_requests > 0 ? b.sum_ms / b.total_requests : 0;
+      results.push({
+        http_method: b.http_method,
+        endpoint: b.endpoint,
+        total_requests: b.total_requests,
+        success_2xx: b.success_2xx,
+        error_4xx: b.error_4xx,
+        error_5xx: b.error_5xx,
+        avg_response_time_ms: Number(avgMs.toFixed(2)),
+        min_response_time_ms: Number(b.min_ms.toFixed(2)),
+        max_response_time_ms: Number(b.max_ms.toFixed(2)),
+        timestamp: nowIso,
+      });
+    }
+    this.buckets.clear();
+    return results;
+  }
 }
 
 function sampleCpuPercent(sampleDelayMs = 100) {
@@ -87,18 +158,29 @@ export async function collectMetrics(scope = "HOST", sampleDelayMs = 100) {
 }
 
 export async function sendMetrics(config, payload, fetchImpl = fetch) {
+  return postMonitoringJson(config, config.ingestUrl, payload, fetchImpl);
+}
+
+export async function sendTrafficMetrics(config, buckets, fetchImpl = fetch) {
+  if (!Array.isArray(buckets) || buckets.length === 0) {
+    return { success: true, statusCode: null, error: null, skipped: true };
+  }
+  return postMonitoringJson(config, config.trafficIngestUrl, { metrics: buckets }, fetchImpl);
+}
+
+async function postMonitoringJson(config, url, bodyPayload, fetchImpl = fetch) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
 
   try {
-    const response = await fetchImpl(config.ingestUrl, {
+    const response = await fetchImpl(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-Application-ID": config.applicationId,
         "X-API-Key": config.apiKey,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(bodyPayload),
       signal: controller.signal,
     });
 
